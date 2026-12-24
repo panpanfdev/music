@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jesús Franco ★ Discografía</title>
+<style>
+*{box-sizing:border-box}
+body{background:#241c2e;color:#fff7ed;font:14px monospace;margin:0;padding:12px}
+main{margin:auto;max-width:830px}
+header,nav,.bar,.row{display:flex;align-items:center;gap:7px}
+header{justify-content:space-between;letter-spacing:2px;font-weight:bold;padding:4px 0 12px;color:#ff9cc5}
+header a{font-size:11px;letter-spacing:0;color:#bcf6da}
+button{cursor:pointer;background:#fff7ed;color:#211927;font:bold 14px monospace;padding:8px;border:0;box-shadow:inset 2px 2px #fff9,inset -2px -2px #0005}
+button:hover,button:focus-visible{background:#ffeca5}
+nav button{flex:1;font-size:13px}
+nav [aria-pressed=true],#play{background:#ff88b8}
+section{display:grid;grid-template-columns:42% 1fr;gap:14px;margin-top:12px}
+img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border:2px solid #100a14}
+.screen{background:repeating-linear-gradient(#162129 0 2px,#101821 2px 4px);color:#bafbe1;padding:9px;border:2px inset #64536e;margin:8px 0}
+#song{display:block;min-height:32px;overflow-wrap:anywhere}
+.row{justify-content:space-between;font-size:12px;margin-top:4px}
+input{accent-color:#ff88b8;min-width:0;width:100%;margin:4px 0}
+.bar button{min-width:36px;height:36px}
+#list button{display:flex;text-align:left;align-items:center;gap:9px;width:100%;color:#fff7ed;background:#382e43;box-shadow:none;border-bottom:1px solid #211927;min-height:40px;font:14px Arial}
+#list button:nth-child(even){background:#30273c}
+#list button:hover,#list button[aria-current=true]{background:#bdeada;color:#211927}
+#list small{font:12px monospace;opacity:.8}
+#list strong{display:block;padding:10px 4px;color:#ffb2d1}
+canvas{display:block;width:100%;height:32px}
+@media(max-width:520px){section{display:block}img{float:left;width:33%;margin:0 9px 5px 0}.screen{overflow:hidden}.bar{clear:both}nav button{font-size:11px;padding:8px 3px}header{letter-spacing:0}#list button{min-height:34px}#song{font-size:12px}canvas{height:20px}}
+</style>
+<main>
+<header>★ JESÚS FRANCO <a target="_blank" rel="noopener" href="https://jesusfranco.neocities.org/">PORTAFOLIO ↗</a></header>
+<nav><button>Digital Space</button><button>Wasteland Dreams</button></nav>
+<section><div>
+<img id="cover" alt="">
+<div class="screen"><strong id="song" aria-live="polite"></strong>
+<canvas width="300" height="36" aria-hidden="true"></canvas>
+<div class="row"><span id="elapsed">0:00</span><span id="duration">–:––</span></div>
+<input id="seek" type="range" min="0" max="1000" value="0" aria-label="Posición"></div>
+<div class="bar"><button id="prev" aria-label="Anterior">◀◀</button><button id="play" aria-label="Reproducir">▶</button><button id="next" aria-label="Siguiente">▶▶</button> ♫ <input type="range" id="vol" max="100" value="80" aria-label="Volumen"></div>
+</div><div id="list"></div></section>
+<audio preload="metadata"></audio>
+</main>
+<script>
+const albums=[["Intro", "Online freedom", "Ambient for Demons", "Nothing I fear", "Take Two", "Videolife", "Running out of Gravity", "early nostalgia"], ["Enter the rabbit hole", "Resurrection (arachnophobia on the web)", "Devouring Spider (cryptids)", "The Return (escape)"]]
+const $=s=>document.querySelector(s),audio=$('audio'),tabs=[...document.querySelectorAll('nav button')]
+const list=$('#list'),seek=$('#seek'),play=$('#play'),ctx=$('canvas').getContext('2d')
+let disc=0,pos=0,analyzer,ac,raf
+function time(v){return Number.isFinite(v)?Math.floor(v/60)+':'+String(Math.floor(v%60)).padStart(2,'0'):'–:––'}
+function draw(){
+ ctx.clearRect(0,0,300,36)
+ const bins=new Uint8Array(128)
+ analyzer?.getByteFrequencyData(bins)
+ for(let i=0;i<50;i++){
+  const h=2+bins[i]*.13
+  ctx.fillStyle=i<32?'#a7f6d8':'#ff88b8'
+  ctx.fillRect(i*6,36-h,4,h)
+ }
+ if(analyzer&&!audio.paused)raf=requestAnimationFrame(draw)
+}
+async function start(){
+ if(!ac&&location.protocol==='https:'&&window.AudioContext&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  try{
+   ac=new AudioContext()
+   analyzer=ac.createAnalyser()
+   analyzer.fftSize=256
+   ac.createMediaElementSource(audio).connect(analyzer).connect(ac.destination)
+  }catch{}
+ }
+ ac?.resume()
+ try{await audio.play()}catch(e){if(e.name!=='AbortError')$('#song').textContent='No se pudo reproducir. Intenta de nuevo.'}
+}
+function select(i,run){
+ pos=(i+albums[disc].length)%albums[disc].length
+ audio.pause()
+ audio.src=(disc+1)+'-'+(pos+1)+'.mp3'
+ $('#song').textContent=albums[disc][pos]
+ seek.value=0
+ $('#elapsed').textContent='0:00'
+ $('#duration').textContent='–:––'
+ list.querySelectorAll('button').forEach((b,n)=>b.setAttribute('aria-current',n===pos))
+ if(run)start()
+}
+function album(n){
+ disc=n
+ tabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===n))
+ $('#cover').src=(disc+1)+'.webp'
+ $('#cover').alt='Portada de '+tabs[n].textContent
+ list.innerHTML='<strong>'+tabs[n].textContent+' · '+albums[n].length+' pistas</strong>'
+ albums[n].forEach((title,i)=>{
+  const b=document.createElement('button')
+  b.innerHTML='<small>0'+(i+1)+'</small>'
+  b.append(title)
+  b.onclick=()=>select(i,true)
+  list.append(b)
+ })
+ select(0,false)
+}
+tabs.forEach((b,i)=>b.onclick=()=>album(i))
+audio.onloadedmetadata=()=>$('#duration').textContent=time(audio.duration)
+audio.ontimeupdate=()=>{
+ $('#elapsed').textContent=time(audio.currentTime)
+ if(audio.duration)seek.value=audio.currentTime/audio.duration*1000
+}
+audio.onplay=()=>{play.textContent='Ⅱ';play.setAttribute('aria-label','Pausar');cancelAnimationFrame(raf);draw()}
+audio.onpause=()=>{play.textContent='▶';play.setAttribute('aria-label','Reproducir');cancelAnimationFrame(raf);draw()}
+audio.onended=()=>select(pos+1,pos+1<albums[disc].length)
+seek.oninput=()=>{if(audio.duration)audio.currentTime=seek.value*audio.duration/1000}
+$('#vol').oninput=e=>audio.volume=e.target.value/100
+audio.volume=.8
+play.onclick=()=>audio.paused?start():audio.pause()
+$('#prev').onclick=()=>select(pos-1,true)
+$('#next').onclick=()=>select(pos+1,true)
+album(0)
+draw()
+</script></html>
